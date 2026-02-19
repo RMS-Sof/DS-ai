@@ -1,0 +1,1512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Distributed Systems — A Technical Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,600;0,700;0,900;1,700&family=IBM+Plex+Mono:wght@400;500;600&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --white:   #ffffff;
+    --black:   #0d0d0d;
+    --red:     #e8001e;
+    --red-dim: #f5c6cc;
+    --gray1:   #f2f2f2;
+    --gray2:   #d4d4d4;
+    --gray3:   #8a8a8a;
+    --blue:    #0052cc;
+    --blue-dim:#dce8ff;
+    --green:   #006644;
+    --green-dim:#c3f0d9;
+    --rule:    #0d0d0d;
+  }
+
+  *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+  html, body {
+    width:100vw; height:100vh;
+    overflow:hidden;
+    background:var(--white);
+    font-family:'Barlow', sans-serif;
+    color:var(--black);
+  }
+
+  /* ─── SLIDE SYSTEM ─── */
+  .deck { position:relative; width:100vw; height:100vh; }
+
+  .slide {
+    position:absolute; inset:0;
+    opacity:0;
+    transform:translateX(40px);
+    transition:opacity .42s cubic-bezier(.4,0,.2,1), transform .42s cubic-bezier(.4,0,.2,1);
+    pointer-events:none;
+    overflow:hidden;
+  }
+  .slide.active  { opacity:1; transform:translateX(0); pointer-events:all; }
+  .slide.exit    { opacity:0; transform:translateX(-40px); transition:opacity .28s ease, transform .28s ease; }
+
+  /* ─── PROGRESS BAR ─── */
+  #progress {
+    position:fixed; top:0; left:0; height:4px;
+    background:var(--red); z-index:900;
+    transition:width .4s ease;
+  }
+
+  /* ─── NAV ─── */
+  nav {
+    position:fixed; bottom:28px; left:50%; transform:translateX(-50%);
+    display:flex; align-items:center; gap:0; z-index:100;
+    border:2px solid var(--black);
+  }
+  .nav-btn {
+    width:44px; height:44px; background:var(--white); border:none;
+    color:var(--black); font-size:1rem; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'IBM Plex Mono', monospace;
+    transition:background .15s, color .15s;
+  }
+  .nav-btn:hover { background:var(--black); color:var(--white); }
+  .slide-ind {
+    font-family:'IBM Plex Mono', monospace; font-size:.62rem;
+    letter-spacing:.12em; color:var(--black);
+    padding:0 16px; height:44px; display:flex; align-items:center;
+    border-left:2px solid var(--black); border-right:2px solid var(--black);
+    background:var(--gray1);
+  }
+  .hint {
+    position:fixed; top:20px; right:28px; z-index:100;
+    font-family:'IBM Plex Mono', monospace; font-size:.58rem;
+    color:var(--gray3); letter-spacing:.08em;
+  }
+  .kbd {
+    display:inline-block; border:1px solid var(--gray2);
+    padding:1px 5px; border-radius:2px; margin:0 2px;
+  }
+
+  /* ══════════════════════════════════════
+     TITLE SLIDE
+  ══════════════════════════════════════ */
+  .title-slide {
+    background:var(--white);
+    display:grid;
+    grid-template-columns:1fr 420px;
+    grid-template-rows:1fr;
+  }
+
+  .ts-left {
+    padding:56px 64px;
+    display:flex; flex-direction:column; justify-content:space-between;
+    border-right:4px solid var(--black);
+    position:relative;
+    overflow:hidden;
+  }
+
+  /* Big diagonal stripe */
+  .ts-left::before {
+    content:'';
+    position:absolute;
+    bottom:-80px; left:-40px;
+    width:260px; height:700px;
+    background:var(--red);
+    transform:rotate(-15deg);
+    opacity:.06;
+    pointer-events:none;
+  }
+
+  .ts-eyebrow {
+    font-family:'IBM Plex Mono', monospace;
+    font-size:.62rem; letter-spacing:.25em; text-transform:uppercase;
+    color:var(--red); margin-bottom:24px;
+  }
+
+  .ts-title {
+    font-family:'Barlow Condensed', sans-serif;
+    font-size:clamp(4rem,9vw,8rem);
+    font-weight:900; line-height:.92;
+    letter-spacing:-.02em; color:var(--black);
+  }
+
+  .ts-title span {
+    display:block; color:var(--red);
+    font-style:italic;
+  }
+
+  .ts-sub {
+    margin-top:28px; font-size:.9rem; line-height:1.8;
+    color:var(--gray3); font-weight:300; max-width:460px;
+  }
+
+  .ts-footer {
+    display:flex; gap:0; border-top:2px solid var(--black); padding-top:20px;
+  }
+
+  .ts-pill {
+    font-family:'IBM Plex Mono', monospace; font-size:.58rem;
+    letter-spacing:.12em; text-transform:uppercase;
+    padding:6px 14px; border-right:1px solid var(--gray2);
+    color:var(--gray3);
+  }
+
+  .ts-right {
+    display:flex; flex-direction:column; background:var(--black);
+    padding:56px 48px; justify-content:space-between;
+    position:relative; overflow:hidden;
+  }
+
+  .ts-right::before {
+    content:'';
+    position:absolute; top:0; left:0; right:0; bottom:0;
+    background:repeating-linear-gradient(
+      0deg, transparent, transparent 38px,
+      rgba(255,255,255,.03) 38px, rgba(255,255,255,.03) 39px
+    );
+  }
+
+  .ts-big-num {
+    font-family:'Barlow Condensed', sans-serif;
+    font-size:200px; font-weight:900; line-height:1;
+    color:rgba(255,255,255,.04);
+    position:absolute; bottom:-30px; right:-10px;
+    pointer-events:none; user-select:none;
+    letter-spacing:-.05em;
+  }
+
+  .ts-r-label {
+    font-family:'Barlow Condensed', sans-serif;
+    font-size:1rem; font-weight:700; color:var(--red);
+    letter-spacing:.15em; text-transform:uppercase;
+    margin-bottom:16px; display:block;
+    position:relative; z-index:1;
+  }
+
+  .ts-r-item {
+    font-family:'IBM Plex Mono', monospace; font-size:.68rem;
+    color:rgba(255,255,255,.45); letter-spacing:.06em;
+    padding:9px 0; border-bottom:1px solid rgba(255,255,255,.07);
+    position:relative; z-index:1;
+    display:flex; align-items:center; gap:12px;
+  }
+
+  .ts-r-item::before {
+    content:'';
+    width:8px; height:2px; background:var(--red); flex-shrink:0;
+  }
+
+  /* ══════════════════════════════════════
+     CONTENT SLIDE BASE
+  ══════════════════════════════════════ */
+  .cs {
+    background:var(--white);
+    display:grid;
+    grid-template-rows:auto 1fr;
+    padding:0;
+    height:100vh;
+  }
+
+  /* Top header bar */
+  .cs-header {
+    border-bottom:3px solid var(--black);
+    display:grid;
+    grid-template-columns:56px 1fr auto;
+    align-items:stretch;
+  }
+
+  .cs-num {
+    font-family:'IBM Plex Mono', monospace; font-size:.62rem;
+    color:var(--white); background:var(--red);
+    display:flex; align-items:center; justify-content:center;
+    font-weight:600; letter-spacing:.05em;
+    writing-mode:vertical-rl; text-orientation:mixed;
+    padding:12px 0;
+  }
+
+  .cs-title-wrap {
+    padding:16px 40px; display:flex; align-items:center; gap:16px;
+  }
+
+  .cs-cat {
+    font-family:'IBM Plex Mono', monospace; font-size:.58rem;
+    letter-spacing:.2em; text-transform:uppercase; color:var(--red);
+    border:1.5px solid var(--red); padding:3px 10px; white-space:nowrap;
+  }
+
+  .cs h2 {
+    font-family:'Barlow Condensed', sans-serif;
+    font-size:clamp(1.6rem,3vw,2.6rem);
+    font-weight:900; line-height:1; letter-spacing:-.01em;
+    color:var(--black);
+  }
+
+  .cs h2 em { color:var(--red); font-style:italic; }
+
+  .cs-slide-num {
+    font-family:'IBM Plex Mono', monospace; font-size:.58rem;
+    color:var(--gray3); padding:0 28px;
+    border-left:2px solid var(--gray2); display:flex; align-items:center;
+  }
+
+  /* Body area */
+  .cs-body {
+    padding:28px 48px 20px;
+    display:flex; flex-direction:column;
+    gap:16px; overflow:hidden;
+  }
+
+  /* ── GRID LAYOUTS ── */
+  .g2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .g3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
+  .g4 { display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px; }
+  .g13{ display:grid; grid-template-columns:1fr 1.3fr; gap:20px; align-items:start; }
+
+  /* ── CARDS ── */
+  .card {
+    border:2px solid var(--black);
+    padding:18px 20px;
+    position:relative;
+    transition:box-shadow .18s;
+    background:var(--white);
+  }
+  .card:hover { box-shadow:4px 4px 0 var(--black); }
+
+  .card.red   { border-color:var(--red);  }
+  .card.blue  { border-color:var(--blue); }
+  .card.green { border-color:var(--green);}
+
+  .card-flag {
+    position:absolute; top:0; left:0;
+    width:4px; height:100%;
+  }
+  .card-flag.red   { background:var(--red);   }
+  .card-flag.blue  { background:var(--blue);  }
+  .card-flag.green { background:var(--green); }
+  .card-flag.black { background:var(--black); }
+
+  .card-lbl {
+    font-family:'IBM Plex Mono', monospace; font-size:.55rem;
+    letter-spacing:.18em; text-transform:uppercase; color:var(--gray3);
+    margin-bottom:8px; display:block;
+  }
+
+  .card h3 {
+    font-family:'Barlow Condensed', sans-serif;
+    font-size:1.1rem; font-weight:700; color:var(--black);
+    margin-bottom:7px; letter-spacing:.01em;
+  }
+
+  .card p, .cs-body > p {
+    font-size:.77rem; line-height:1.75; color:#3a3a3a; font-weight:300;
+  }
+
+  /* ── PILLS ── */
+  .pills { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .pill {
+    font-family:'IBM Plex Mono', monospace; font-size:.55rem;
+    letter-spacing:.07em; padding:3px 9px; border:1px solid;
+    font-weight:500;
+  }
+  .pill-r { border-color:var(--red);   color:var(--red);   background:var(--red-dim); }
+  .pill-b { border-color:var(--blue);  color:var(--blue);  background:var(--blue-dim);}
+  .pill-g { border-color:var(--green); color:var(--green); background:var(--green-dim);}
+  .pill-k { border-color:var(--gray2); color:var(--gray3); background:var(--gray1);   }
+
+  /* ── CODE ── */
+  .code {
+    background:var(--black); color:#c8d0e0;
+    font-family:'IBM Plex Mono', monospace; font-size:.67rem;
+    line-height:1.85; padding:18px 22px;
+    border-left:4px solid var(--red);
+  }
+  .code .k { color:#ff6b6b; }
+  .code .s { color:#a8d8a8; }
+  .code .c { color:#4a5568; }
+  .code .v { color:#ffd08a; }
+  .code .p { color:#90cdf4; }
+
+  /* ── TABLE ── */
+  table { width:100%; border-collapse:collapse; font-size:.73rem; }
+  th {
+    font-family:'Barlow Condensed', sans-serif; font-size:.8rem; font-weight:700;
+    letter-spacing:.08em; text-transform:uppercase;
+    background:var(--black); color:var(--white);
+    padding:9px 14px; text-align:left;
+  }
+  td {
+    padding:8px 14px; border-bottom:1px solid var(--gray2);
+    color:#3a3a3a; vertical-align:top; line-height:1.5;
+    font-weight:300;
+  }
+  td:first-child {
+    font-family:'IBM Plex Mono', monospace; color:var(--black);
+    font-weight:600; font-size:.65rem;
+  }
+  tr:nth-child(even) td { background:var(--gray1); }
+  tr:hover td { background:var(--red-dim); }
+
+  /* ── FLOW ── */
+  .flow {
+    display:flex; align-items:stretch; gap:0; overflow-x:auto;
+  }
+  .flow-box {
+    flex:1; min-width:90px;
+    border:2px solid var(--black);
+    padding:13px 10px; text-align:center;
+    background:var(--white); position:relative;
+  }
+  .flow-box + .flow-box { border-left:none; }
+  .flow-box .fi { font-size:1.2rem; display:block; margin-bottom:5px; }
+  .flow-box .fl { font-family:'Barlow Condensed', sans-serif; font-weight:700; font-size:.85rem; color:var(--black); }
+  .flow-box .fs { font-family:'IBM Plex Mono', monospace; font-size:.55rem; color:var(--gray3); margin-top:3px; display:block; }
+
+  .flow-arr {
+    display:flex; align-items:center; padding:0 4px;
+    color:var(--red); font-size:.9rem; flex-shrink:0;
+    font-family:'IBM Plex Mono', monospace; font-weight:600;
+  }
+
+  /* ── COMPARE ── */
+  .vs-wrap { display:grid; grid-template-columns:1fr 36px 1fr; gap:0; }
+  .vs-col { border:2px solid var(--black); }
+  .vs-head {
+    font-family:'Barlow Condensed', sans-serif;
+    font-size:1.1rem; font-weight:900; letter-spacing:.05em;
+    text-align:center; padding:10px 16px; text-transform:uppercase;
+  }
+  .vs-head.r { background:var(--red);  color:var(--white); }
+  .vs-head.b { background:var(--blue); color:var(--white); }
+  .vs-body { padding:14px 18px; }
+  .vs-item {
+    display:flex; gap:10px; font-size:.72rem; line-height:1.55;
+    color:#3a3a3a; margin-bottom:9px; font-weight:300;
+  }
+  .vs-item::before { content:'▸'; flex-shrink:0; font-size:.55rem; margin-top:3px; }
+  .vs-col:first-child .vs-item::before { color:var(--red); }
+  .vs-col:last-child  .vs-item::before { color:var(--blue); }
+  .vs-mid {
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Barlow Condensed', sans-serif;
+    font-weight:900; font-size:1rem; color:var(--gray3);
+    font-style:italic;
+    border-top:2px solid var(--black); border-bottom:2px solid var(--black);
+  }
+
+  /* ── STACK ROWS ── */
+  .srows { display:flex; flex-direction:column; gap:8px; }
+  .srow {
+    display:flex; align-items:center; gap:0;
+    border:2px solid var(--black);
+  }
+  .srow-label {
+    background:var(--black); color:var(--white);
+    font-family:'Barlow Condensed', sans-serif;
+    font-size:.9rem; font-weight:700; text-transform:uppercase;
+    padding:10px 16px; min-width:160px; letter-spacing:.06em;
+  }
+  .srow-label.red   { background:var(--red); }
+  .srow-label.blue  { background:var(--blue); }
+  .srow-label.green { background:var(--green); }
+  .srow-body {
+    padding:10px 18px; font-size:.73rem; color:#3a3a3a;
+    line-height:1.55; font-weight:300; flex:1;
+  }
+
+  /* ── BIG QUOTE / THEOREM ── */
+  .theorem {
+    border:3px solid var(--black);
+    border-left:8px solid var(--red);
+    padding:20px 28px;
+    background:var(--gray1);
+    position:relative;
+  }
+  .theorem .th-label {
+    font-family:'IBM Plex Mono', monospace; font-size:.58rem;
+    letter-spacing:.2em; text-transform:uppercase; color:var(--red);
+    margin-bottom:10px; display:block;
+  }
+  .theorem .th-text {
+    font-family:'Barlow Condensed', sans-serif;
+    font-size:clamp(1.2rem,2.5vw,1.8rem); font-weight:700;
+    line-height:1.2; color:var(--black);
+  }
+  .theorem .th-sub {
+    margin-top:10px; font-size:.73rem; color:var(--gray3);
+    line-height:1.65; font-weight:300;
+  }
+
+  /* ── STATS ROW ── */
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:0; border:2px solid var(--black); }
+  .stat { padding:20px 18px; border-right:2px solid var(--black); text-align:center; }
+  .stat:last-child { border-right:none; }
+  .stat-v {
+    font-family:'Barlow Condensed', sans-serif;
+    font-size:2.4rem; font-weight:900; color:var(--red); display:block; line-height:1;
+    margin-bottom:6px;
+  }
+  .stat-l { font-size:.65rem; color:var(--gray3); font-family:'IBM Plex Mono', monospace; letter-spacing:.05em; line-height:1.4; }
+
+  /* ── SEPARATOR SLIDE ── */
+  .sep-slide {
+    background:var(--black);
+    display:flex; align-items:flex-end;
+    padding:64px 72px;
+    position:relative; overflow:hidden;
+  }
+  .sep-slide::before {
+    content:'';
+    position:absolute; right:0; top:0; bottom:0; width:8px;
+    background:var(--red);
+  }
+  .sep-bg {
+    position:absolute; right:60px; top:50%;
+    transform:translateY(-50%);
+    font-family:'Barlow Condensed', sans-serif;
+    font-size:min(30vw,320px); font-weight:900; line-height:1;
+    color:rgba(255,255,255,.03); user-select:none; pointer-events:none;
+    letter-spacing:-.04em;
+  }
+  .sep-content { position:relative; z-index:1; }
+  .sep-num {
+    font-family:'IBM Plex Mono', monospace; font-size:.62rem;
+    letter-spacing:.3em; color:var(--red); text-transform:uppercase;
+    margin-bottom:16px; display:block;
+  }
+  .sep-title {
+    font-family:'Barlow Condensed', sans-serif;
+    font-size:clamp(3rem,8vw,7rem); font-weight:900;
+    color:var(--white); line-height:.95; letter-spacing:-.02em;
+  }
+  .sep-title em { color:var(--red); font-style:italic; }
+  .sep-desc {
+    margin-top:20px; font-size:.85rem; color:rgba(255,255,255,.35);
+    max-width:500px; line-height:1.8; font-weight:300;
+  }
+
+  /* highlight inline */
+  hi { background:var(--red-dim); color:var(--red); padding:0 4px; font-style:normal; }
+  hi.b { background:var(--blue-dim); color:var(--blue); }
+  hi.g { background:var(--green-dim); color:var(--green); }
+
+  /* END SLIDE */
+  .end-slide {
+    background:var(--red);
+    display:grid; grid-template-columns:1fr 1fr;
+  }
+  .end-left {
+    padding:64px 64px; display:flex; flex-direction:column; justify-content:space-between;
+    border-right:4px solid rgba(255,255,255,.2);
+  }
+  .end-right {
+    background:var(--black); padding:64px 52px;
+    display:flex; flex-direction:column; justify-content:space-between;
+  }
+  .end-title {
+    font-family:'Barlow Condensed', sans-serif;
+    font-size:clamp(3.5rem,8vw,7rem); font-weight:900;
+    color:var(--white); line-height:.92; letter-spacing:-.02em;
+  }
+  .end-sub { font-size:.88rem; color:rgba(255,255,255,.6); line-height:1.8; font-weight:300; max-width:400px; margin-top:24px; }
+  .end-pills { display:flex; flex-wrap:wrap; gap:8px; }
+  .end-pill {
+    font-family:'IBM Plex Mono', monospace; font-size:.58rem;
+    letter-spacing:.1em; padding:5px 12px;
+    border:1px solid rgba(255,255,255,.3); color:rgba(255,255,255,.5);
+    text-transform:uppercase;
+  }
+  .end-r-label {
+    font-family:'IBM Plex Mono', monospace; font-size:.58rem;
+    letter-spacing:.2em; color:var(--red); text-transform:uppercase; margin-bottom:18px;
+  }
+  .end-r-row {
+    font-family:'Barlow Condensed', sans-serif; font-size:1.1rem; font-weight:700;
+    color:rgba(255,255,255,.5); padding:10px 0; border-bottom:1px solid rgba(255,255,255,.07);
+    letter-spacing:.05em; text-transform:uppercase;
+    display:flex; align-items:center; gap:12px;
+  }
+  .end-r-row::before { content:''; width:20px; height:2px; background:var(--red); flex-shrink:0; }
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+<div class="hint"><span class="kbd">←</span><span class="kbd">→</span> navigate · <span class="kbd">Space</span> advance</div>
+
+<div class="deck" id="deck">
+
+<!-- ══ SLIDE 1: TITLE ══ -->
+<div class="slide title-slide active" data-slide="1">
+  <div class="ts-left">
+    <div>
+      <div class="ts-eyebrow">// A Systems Engineering Reference — 21 Slides</div>
+      <div class="ts-title">Distributed<br><span>Systems</span></div>
+      <p class="ts-sub">Nodes, clocks, consensus, and chaos — a deep dive into the architectures and protocols powering Google, Amazon, and every large-scale system on the planet.</p>
+    </div>
+    <div class="ts-footer">
+      <span class="ts-pill">Concepts</span>
+      <span class="ts-pill">Algorithms</span>
+      <span class="ts-pill">Protocols</span>
+      <span class="ts-pill">Patterns</span>
+      <span class="ts-pill">Trade-offs</span>
+    </div>
+  </div>
+  <div class="ts-right">
+    <div>
+      <span class="ts-r-label">Topics Covered</span>
+      <div class="ts-r-item">CAP Theorem · Consistency Models</div>
+      <div class="ts-r-item">Consensus: Raft, Paxos, PBFT</div>
+      <div class="ts-r-item">Replication · Sharding · Partitioning</div>
+      <div class="ts-r-item">Clocks: Lamport, Vector, HLC</div>
+      <div class="ts-r-item">gRPC · Gossip · Two-Phase Commit</div>
+      <div class="ts-r-item">Fault Tolerance · Circuit Breakers</div>
+      <div class="ts-r-item">Message Queues · Event Streaming</div>
+      <div class="ts-r-item">MapReduce · Distributed Storage</div>
+    </div>
+    <div class="ts-big-num">DS</div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 2: WHAT IS A DISTRIBUTED SYSTEM ══ -->
+<div class="slide cs" data-slide="2">
+  <div class="cs-header">
+    <div class="cs-num">01</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Foundations</span>
+      <h2>What is a <em>Distributed System?</em></h2>
+    </div>
+    <div class="cs-slide-num">01 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="theorem">
+      <span class="th-label">// Definition — Leslie Lamport</span>
+      <div class="th-text">"A distributed system is one in which the failure of a computer you didn't even know existed can render your own computer unusable."</div>
+      <div class="th-sub">More formally: a collection of autonomous computing nodes that communicate by passing messages and appear to users as a single coherent system.</div>
+    </div>
+    <div class="g2">
+      <div class="card"><div class="card-flag red"></div>
+        <span class="card-lbl">Why Distributed?</span>
+        <h3>Core Motivations</h3>
+        <p>Scalability beyond a single machine, fault tolerance (no single point of failure), geographic distribution for low latency, and cost efficiency using commodity hardware instead of expensive mainframes.</p>
+      </div>
+      <div class="card"><div class="card-flag blue"></div>
+        <span class="card-lbl">Fundamental Challenges</span>
+        <h3>What Makes It Hard</h3>
+        <p>Partial failures — nodes crash independently. Network partitions — messages get lost or delayed. No shared clock — nodes can't agree on "now". Concurrency — operations on different nodes interleave unpredictably.</p>
+      </div>
+      <div class="card"><div class="card-flag black"></div>
+        <span class="card-lbl">Examples in the Wild</span>
+        <h3>Real Systems</h3>
+        <p>The Internet, Google Search, Amazon DynamoDB, Apache Kafka, Cassandra, HDFS, Kubernetes, Bitcoin — all distributed systems solving scale and fault tolerance differently.</p>
+      </div>
+      <div class="card"><div class="card-flag green"></div>
+        <span class="card-lbl">The 8 Fallacies</span>
+        <h3>Network is Not Reliable</h3>
+        <p>Peter Deutsch's 8 fallacies: the network is <hi>not reliable, not zero-latency, not infinite bandwidth, not secure, not static topology, not homogeneous</hi>, and admins are not one person.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 3: CAP THEOREM ══ -->
+<div class="slide cs" data-slide="3">
+  <div class="cs-header">
+    <div class="cs-num">02</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Core Theorem</span>
+      <h2>The <em>CAP Theorem</em></h2>
+    </div>
+    <div class="cs-slide-num">02 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="theorem">
+      <span class="th-label">// Eric Brewer's CAP Theorem (2000), proven by Gilbert & Lynch (2002)</span>
+      <div class="th-text">A distributed data store can only guarantee two of three properties: Consistency, Availability, and Partition Tolerance — never all three simultaneously.</div>
+    </div>
+    <div class="g3">
+      <div class="card red">
+        <span class="card-lbl">C — Consistency</span>
+        <h3>Every Read = Latest Write</h3>
+        <p>Every read receives the most recent write or an error. All nodes see the same data at the same time — like a single, up-to-date copy of the database.</p>
+        <div class="pills"><span class="pill pill-r">CP Systems</span></div>
+      </div>
+      <div class="card blue">
+        <span class="card-lbl">A — Availability</span>
+        <h3>Every Request Gets a Response</h3>
+        <p>Every request receives a response — not necessarily the latest data. The system remains operational even when some nodes fail. No request is ever rejected.</p>
+        <div class="pills"><span class="pill pill-b">AP Systems</span></div>
+      </div>
+      <div class="card"><div class="card-flag black"></div>
+        <span class="card-lbl">P — Partition Tolerance</span>
+        <h3>Network Splits Tolerated</h3>
+        <p>The system continues to operate even when network partitions occur and messages between nodes are lost or delayed. In real networks, P must always be chosen.</p>
+        <div class="pills"><span class="pill pill-k">Always Required</span></div>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Choice</th><th>Systems</th><th>Trade-off</th></tr></thead>
+      <tbody>
+        <tr><td>CP</td><td>HBase, ZooKeeper, etcd, MongoDB (w/ strong reads)</td><td>May reject writes during partition — choose consistency over availability</td></tr>
+        <tr><td>AP</td><td>Cassandra, DynamoDB, CouchDB, Riak</td><td>May return stale data during partition — choose availability over consistency</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══ SLIDE 4: CONSISTENCY MODELS ══ -->
+<div class="slide cs" data-slide="4">
+  <div class="cs-header">
+    <div class="cs-num">03</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Data Models</span>
+      <h2><em>Consistency</em> Models</h2>
+    </div>
+    <div class="cs-slide-num">03 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="srows">
+      <div class="srow">
+        <div class="srow-label red">Linearizability</div>
+        <div class="srow-body">Strongest model. Operations appear instantaneous and in real-time order. Every read sees the latest write globally. Used by etcd, ZooKeeper. High latency cost. Also called atomic consistency.</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label" style="background:#444">Sequential</div>
+        <div class="srow-body">All operations appear in some sequential order consistent with program order on each node. Nodes agree on order but it needn't match real-time. Weaker than linearizability but easier to implement.</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label blue">Causal</div>
+        <div class="srow-body">Operations that are causally related are seen in order by all nodes. Concurrent operations can be seen in different orders. Amazon's Dynamo uses causal consistency. Better availability than sequential.</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label green">Eventual</div>
+        <div class="srow-body">If no new updates are made, all replicas will eventually converge to the same value. Used by DNS, Cassandra, DynamoDB. Maximum availability, lowest latency. CRDTs make it conflict-free.</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label" style="background:#888">Read-your-writes</div>
+        <div class="srow-body">A client always sees its own writes immediately after writing. Weaker than linearizability — only guarantees session-level consistency. Useful for user profile updates, shopping carts.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 5: CONSENSUS — RAFT ══ -->
+<div class="slide cs" data-slide="5">
+  <div class="cs-header">
+    <div class="cs-num">04</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Consensus</span>
+      <h2>Raft Consensus <em>Algorithm</em></h2>
+    </div>
+    <div class="cs-slide-num">04 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="theorem">
+      <span class="th-label">// Diego Ongaro & John Ousterhout, 2014 — "In Search of an Understandable Consensus Algorithm"</span>
+      <div class="th-text">Raft decomposes consensus into three sub-problems: Leader Election, Log Replication, and Safety. It was designed to be more understandable than Paxos.</div>
+    </div>
+    <div class="g3">
+      <div class="card red">
+        <span class="card-lbl">Step 1</span>
+        <h3>Leader Election</h3>
+        <p>Nodes start as Followers. If no heartbeat from Leader within an election timeout, they become Candidates and request votes. A node becomes Leader with a majority of votes. Terms are used as logical clocks.</p>
+      </div>
+      <div class="card blue">
+        <span class="card-lbl">Step 2</span>
+        <h3>Log Replication</h3>
+        <p>Leader receives client requests, appends to its log, sends AppendEntries RPCs to all Followers. Once a majority acknowledge, the entry is committed and applied to state machine. Followers replicate leader's log.</p>
+      </div>
+      <div class="card green">
+        <span class="card-lbl">Step 3</span>
+        <h3>Safety Guarantee</h3>
+        <p>A committed entry will always be present in future leaders' logs. Candidates must have a log at least as up-to-date as a majority to win election. No committed entry can ever be lost.</p>
+      </div>
+    </div>
+    <div class="flow">
+      <div class="flow-box"><span class="fi">📤</span><span class="fl">Client Write</span><span class="fs">Request</span></div>
+      <div class="flow-arr">→</div>
+      <div class="flow-box" style="border-top:3px solid var(--red)"><span class="fi">👑</span><span class="fl">Leader</span><span class="fs">Appends to log</span></div>
+      <div class="flow-arr">→</div>
+      <div class="flow-box"><span class="fi">📋</span><span class="fl">Replicate</span><span class="fs">AppendEntries RPC</span></div>
+      <div class="flow-arr">→</div>
+      <div class="flow-box"><span class="fi">✓✓✓</span><span class="fl">Majority ACK</span><span class="fs">N/2 + 1 nodes</span></div>
+      <div class="flow-arr">→</div>
+      <div class="flow-box"><span class="fi">✅</span><span class="fl">Commit</span><span class="fs">Apply & respond</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 6: PAXOS & PBFT ══ -->
+<div class="slide cs" data-slide="6">
+  <div class="cs-header">
+    <div class="cs-num">05</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Consensus Algorithms</span>
+      <h2>Paxos & <em>Byzantine Fault Tolerance</em></h2>
+    </div>
+    <div class="cs-slide-num">05 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="g2">
+      <div>
+        <div class="card red" style="margin-bottom:12px">
+          <span class="card-lbl">Leslie Lamport, 1989 — The Classic</span>
+          <h3>Paxos Algorithm</h3>
+          <p>The original consensus algorithm. Roles: <hi>Proposers</hi> propose values, <hi>Acceptors</hi> vote, <hi>Learners</hi> learn decided values. Two phases: Prepare/Promise then Accept/Accepted. Notoriously hard to understand and implement correctly. Multi-Paxos extends it for log replication.</p>
+          <div class="pills"><span class="pill pill-r">Phase 1: Prepare</span><span class="pill pill-r">Phase 2: Accept</span></div>
+        </div>
+        <div class="card">
+          <div class="card-flag black"></div>
+          <span class="card-lbl">Used By</span>
+          <h3>Paxos in Production</h3>
+          <p>Google Chubby (distributed lock service), Google Spanner, Apache Zookeeper (ZAB is Paxos-inspired), Cassandra's lightweight transactions. Multi-Paxos powers most Google internal infrastructure.</p>
+        </div>
+      </div>
+      <div>
+        <div class="card blue" style="margin-bottom:12px">
+          <span class="card-lbl">Castro & Liskov, 1999 — Byzantine Generals</span>
+          <h3>PBFT — Practical Byzantine Fault Tolerance</h3>
+          <p>Handles <hi class="b">malicious (Byzantine) failures</hi> — nodes that lie, send conflicting messages, or behave arbitrarily. Requires <hi class="b">3f+1</hi> total nodes to tolerate <hi class="b">f</hi> Byzantine failures. Three phases: Pre-prepare → Prepare → Commit. Used in permissioned blockchains and safety-critical systems.</p>
+          <div class="pills"><span class="pill pill-b">Needs 3f+1 nodes</span><span class="pill pill-b">O(n²) messages</span></div>
+        </div>
+        <div class="card green">
+          <span class="card-lbl">Modern BFT Variants</span>
+          <h3>Tendermint · HotStuff · BLS BFT</h3>
+          <p><hi class="g">Tendermint</hi> — BFT for blockchains (Cosmos). <hi class="g">HotStuff</hi> — linear communication (used in Diem/Libra). <hi class="g">PBFT++ and DiemBFT</hi> — improved variants with lower overhead and leader rotation.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 7: CLOCKS & TIME ══ -->
+<div class="slide cs" data-slide="7">
+  <div class="cs-header">
+    <div class="cs-num">06</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Time & Ordering</span>
+      <h2>Clocks & <em>Event Ordering</em></h2>
+    </div>
+    <div class="cs-slide-num">06 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="theorem">
+      <span class="th-label">// The Core Problem</span>
+      <div class="th-text">There is no global clock in a distributed system. Machines' physical clocks drift. Network delays are unbounded. We cannot know the true order of events across nodes using wall-clock time alone.</div>
+    </div>
+    <div class="g3">
+      <div class="card red">
+        <span class="card-lbl">Leslie Lamport, 1978</span>
+        <h3>Lamport Timestamps</h3>
+        <p>Each node maintains a counter. Increment before each event. On send, attach counter. On receive, set counter to <hi>max(local, received) + 1</hi>. Establishes a happens-before relationship. If a→b then L(a) &lt; L(b) but NOT the converse.</p>
+        <div class="pills"><span class="pill pill-r">Partial Order</span></div>
+      </div>
+      <div class="card blue">
+        <span class="card-lbl">Colin Fidge & Friedemann Mattern, 1988</span>
+        <h3>Vector Clocks</h3>
+        <p>Each node maintains a vector of counters (one per node). On send, increment own entry and attach full vector. On receive, take element-wise maximum. Can detect <hi class="b">concurrent events</hi> — if neither V(a) ≤ V(b) nor V(b) ≤ V(a), they're concurrent.</p>
+        <div class="pills"><span class="pill pill-b">Total Order</span><span class="pill pill-b">Concurrency Detection</span></div>
+      </div>
+      <div class="card green">
+        <span class="card-lbl">Google TrueTime / HLC</span>
+        <h3>Hybrid Logical Clocks</h3>
+        <p>Combines physical clocks and logical clocks. <hi class="g">TrueTime</hi> uses GPS + atomic clocks to bound clock uncertainty to ~7ms — Spanner commits wait out this uncertainty. <hi class="g">HLC</hi> tracks causality while remaining close to wall-clock time.</p>
+        <div class="pills"><span class="pill pill-g">Spanner</span><span class="pill pill-g">CockroachDB</span></div>
+      </div>
+    </div>
+    <div class="code" style="margin-top:4px">
+<span class="c">// Vector Clock example: 3 nodes</span>
+<span class="k">Node A:</span> <span class="v">A[3,0,1]</span>  — A has processed 3 events, B:0, C:1
+<span class="k">Node B:</span> <span class="v">B[2,4,1]</span>  — receives from A: take max([2,4,1],[3,0,1]) = <span class="s">[3,5,1]</span>
+<span class="c">// A→B (A happened before B) if A[i] ≤ B[i] for all i, A[j] &lt; B[j] for some j</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 8: REPLICATION ══ -->
+<div class="slide cs" data-slide="8">
+  <div class="cs-header">
+    <div class="cs-num">07</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Data Management</span>
+      <h2>Replication <em>Strategies</em></h2>
+    </div>
+    <div class="cs-slide-num">07 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="vs-wrap" style="margin-bottom:14px">
+      <div class="vs-col">
+        <div class="vs-head r">Single-Leader</div>
+        <div class="vs-body">
+          <div class="vs-item">All writes go to one leader; replicated to followers</div>
+          <div class="vs-item">Reads can be served by followers (potentially stale)</div>
+          <div class="vs-item">Simple, well-understood — MySQL, PostgreSQL streaming</div>
+          <div class="vs-item">Leader failure requires failover and leader election</div>
+          <div class="vs-item">Write throughput limited by single leader capacity</div>
+        </div>
+      </div>
+      <div class="vs-mid">vs</div>
+      <div class="vs-col">
+        <div class="vs-head b">Multi-Leader / Leaderless</div>
+        <div class="vs-body">
+          <div class="vs-item">Multi-leader: writes to any leader, sync between leaders</div>
+          <div class="vs-item">Leaderless (Dynamo-style): write to W of N nodes, read from R of N</div>
+          <div class="vs-item">Write conflicts possible — need resolution strategies</div>
+          <div class="vs-item">Higher write throughput, better availability</div>
+          <div class="vs-item">Used by CouchDB, Cassandra, DynamoDB</div>
+        </div>
+      </div>
+    </div>
+    <div class="g3">
+      <div class="card red">
+        <h3>Quorum (W + R &gt; N)</h3>
+        <p>In N-node cluster, write to <hi>W</hi> nodes, read from <hi>R</hi> nodes. If W+R &gt; N, reads always see latest write. Common: N=3, W=2, R=2. Trade-off availability vs consistency by adjusting W and R.</p>
+      </div>
+      <div class="card blue">
+        <h3>Sync vs Async Replication</h3>
+        <p><hi class="b">Synchronous</hi> — leader waits for follower ACK before confirming write. Durable but slow. <hi class="b">Asynchronous</hi> — leader confirms immediately, replicates in background. Fast but risks data loss on leader failure.</p>
+      </div>
+      <div class="card green">
+        <h3>Conflict Resolution</h3>
+        <p><hi class="g">LWW</hi> (Last Write Wins) — use timestamp, simple but lossy. <hi class="g">CRDTs</hi> (Conflict-free Replicated Data Types) — mathematically guaranteed convergence. <hi class="g">Application-level merge</hi> — expose conflicts to the app (Git-style).</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 9: SHARDING & PARTITIONING ══ -->
+<div class="slide cs" data-slide="9">
+  <div class="cs-header">
+    <div class="cs-num">08</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Scalability</span>
+      <h2>Sharding & <em>Partitioning</em></h2>
+    </div>
+    <div class="cs-slide-num">08 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="g2" style="margin-bottom:14px">
+      <div class="card red">
+        <span class="card-lbl">Why Partition?</span>
+        <h3>Scaling Beyond One Node</h3>
+        <p>When a dataset is too large for a single machine, split it across nodes (shards). Each shard holds a subset of the data. Queries are routed to the correct shard. Enables horizontal scaling of both storage and throughput.</p>
+      </div>
+      <div class="card blue">
+        <span class="card-lbl">The Hard Problem</span>
+        <h3>Hot Spots & Rebalancing</h3>
+        <p>Uneven data distribution creates hot spots — one shard gets all traffic. Adding/removing nodes requires rebalancing data. The goal: even distribution, minimal movement during rebalancing, and no hot spots.</p>
+      </div>
+    </div>
+    <div class="srows">
+      <div class="srow">
+        <div class="srow-label red">Range Partitioning</div>
+        <div class="srow-body">Keys in alphabetical/numerical ranges go to specific shards. A-M → Shard 1, N-Z → Shard 2. Easy range queries but susceptible to hot spots if data is skewed. Used by BigTable, HBase, MongoDB.</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label blue">Hash Partitioning</div>
+        <div class="srow-body">Apply hash function to key, route to shard = hash(key) % N. Even distribution but range queries require scatter-gather across all shards. Risk: resharding on adding nodes moves all data. Cassandra, Riak use this.</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label green">Consistent Hashing</div>
+        <div class="srow-body">Nodes and keys share a hash ring. Key goes to the next node clockwise. Adding/removing a node only moves K/N keys (K=keys, N=nodes). Virtual nodes (vnodes) improve balance. Used by Dynamo, Cassandra, Redis Cluster.</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label" style="background:#444">Directory-Based</div>
+        <div class="srow-body">A lookup service maintains a mapping of key → shard. Flexible — can move data without changing routing logic. Single point of failure risk unless the directory itself is distributed and replicated.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 10: TWO-PHASE COMMIT & SAGA ══ -->
+<div class="slide cs" data-slide="10">
+  <div class="cs-header">
+    <div class="cs-num">09</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Distributed Transactions</span>
+      <h2>2PC, 3PC & <em>Saga Pattern</em></h2>
+    </div>
+    <div class="cs-slide-num">09 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="g13">
+      <div>
+        <div class="card red" style="margin-bottom:12px">
+          <span class="card-lbl">Jim Gray, 1978 — The Standard</span>
+          <h3>Two-Phase Commit (2PC)</h3>
+          <p>Coordinator asks all participants to <hi>prepare</hi> (vote commit or abort). If all vote yes, coordinator sends <hi>commit</hi>. If any votes no, coordinator sends <hi>abort</hi>. Ensures atomicity across nodes. Problems: coordinator failure can leave participants blocked indefinitely.</p>
+          <div class="pills"><span class="pill pill-r">Blocking Protocol</span><span class="pill pill-r">SPOF Risk</span></div>
+        </div>
+        <div class="card blue">
+          <span class="card-lbl">Improvement Over 2PC</span>
+          <h3>Three-Phase Commit (3PC)</h3>
+          <p>Adds a pre-commit phase between prepare and commit. Participants can timeout and safely abort or commit even if coordinator fails. Non-blocking but still not partition-tolerant. Rarely used in practice due to complexity.</p>
+          <div class="pills"><span class="pill pill-b">Non-Blocking</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="card green" style="margin-bottom:12px">
+          <span class="card-lbl">Hector Garcia-Molina, 1987 — Microservices Era</span>
+          <h3>Saga Pattern</h3>
+          <p>Break distributed transaction into a sequence of local transactions, each with a <hi class="g">compensating transaction</hi> for rollback. Two flavors: <hi class="g">Choreography</hi> — each service emits events, next service reacts. <hi class="g">Orchestration</hi> — a central saga orchestrator commands each step. No locks held across services. Eventual consistency.</p>
+          <div class="pills"><span class="pill pill-g">Microservices</span><span class="pill pill-g">Eventual Consistent</span></div>
+        </div>
+        <div class="code" style="margin-top:0">
+<span class="c">// Saga: Order placement</span>
+<span class="k">1.</span> Reserve inventory     ✓
+<span class="k">2.</span> Charge payment         ✓
+<span class="k">3.</span> Create shipment        ✗ <span class="c">FAIL</span>
+<span class="c">--- compensate backwards ---</span>
+<span class="k">3.</span> (skipped)
+<span class="k">2.</span> Refund payment         ↩
+<span class="k">1.</span> Release inventory      ↩
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 11: FAULT TOLERANCE ══ -->
+<div class="slide cs" data-slide="11">
+  <div class="cs-header">
+    <div class="cs-num">10</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Resilience</span>
+      <h2>Fault Tolerance <em>Patterns</em></h2>
+    </div>
+    <div class="cs-slide-num">10 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="stats">
+      <div class="stat"><span class="stat-v">99.9%</span><span class="stat-l">uptime = 8.7 hrs downtime/year</span></div>
+      <div class="stat"><span class="stat-v">99.99%</span><span class="stat-l">uptime = 52 min downtime/year</span></div>
+      <div class="stat"><span class="stat-v">99.999%</span><span class="stat-l">uptime = 5.2 min downtime/year</span></div>
+      <div class="stat"><span class="stat-v">f+1</span><span class="stat-l">nodes needed to tolerate f crash failures</span></div>
+    </div>
+    <div class="g2">
+      <div class="card red">
+        <span class="card-lbl">Michael Nygard, 2007</span>
+        <h3>🔌 Circuit Breaker</h3>
+        <p>Wraps calls to a failing service. States: <hi>Closed</hi> (normal), <hi>Open</hi> (fast-fail, no calls), <hi>Half-Open</hi> (test probe). Prevents cascading failures — stops hammering a struggling dependency. Hystrix, Resilience4j implement this.</p>
+      </div>
+      <div class="card blue">
+        <span class="card-lbl">Retry Strategy</span>
+        <h3>🔁 Exponential Backoff + Jitter</h3>
+        <p>Retry failed requests with exponentially increasing delays: 1s → 2s → 4s → 8s. Add random jitter to prevent thundering herd — all clients retrying simultaneously. Set max retries to avoid infinite loops on permanent failures.</p>
+      </div>
+      <div class="card green">
+        <span class="card-lbl">Bulkhead Pattern</span>
+        <h3>🚢 Resource Isolation</h3>
+        <p>Isolate resources (thread pools, connection pools) per downstream service. One failing service can't exhaust shared resources and take down everything. Named after ship bulkheads — one compartment floods, ship survives.</p>
+      </div>
+      <div class="card">
+        <div class="card-flag black"></div>
+        <span class="card-lbl">Netflix Engineering</span>
+        <h3>🐒 Chaos Engineering</h3>
+        <p>Deliberately inject failures in production to test resilience. Netflix Chaos Monkey randomly terminates instances. Principles: build hypothesis, run in production, automate experiments. Failure is inevitable — practice it.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 12: GOSSIP PROTOCOL ══ -->
+<div class="slide cs" data-slide="12">
+  <div class="cs-header">
+    <div class="cs-num">11</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Communication Protocol</span>
+      <h2>Gossip <em>Protocol</em></h2>
+    </div>
+    <div class="cs-slide-num">11 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="theorem">
+      <span class="th-label">// Inspired by rumor spreading in social networks</span>
+      <div class="th-text">Each node periodically selects a random set of peers and exchanges state information. Information spreads exponentially — like a rumor — until all nodes converge. Decentralized, resilient to failures.</div>
+    </div>
+    <div class="g2">
+      <div>
+        <div class="card red" style="margin-bottom:12px">
+          <h3>How Gossip Works</h3>
+          <p>Every node maintains a membership list with heartbeat counters. Periodically (every ~1s), each node selects <hi>k</hi> random peers and sends its state. Receivers merge state using timestamps or version numbers. Nodes mark peers as failed if heartbeat is too old.</p>
+          <div class="pills"><span class="pill pill-r">O(log N) rounds</span><span class="pill pill-r">Epidemic Spread</span></div>
+        </div>
+        <div class="card blue">
+          <h3>Failure Detection: SWIM Protocol</h3>
+          <p><hi class="b">Scalable Weakly-consistent Infection-style Membership</hi>. Instead of all nodes pinging all others (O(n²)), nodes ping randomly and do indirect pings via intermediaries. Bandwidth is O(n), failure detection is O(1) per node.</p>
+          <div class="pills"><span class="pill pill-b">Used by: Consul, Serf, Cassandra</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="card green" style="margin-bottom:12px">
+          <h3>Applications of Gossip</h3>
+          <p><hi class="g">Membership</hi> — track which nodes are alive (Cassandra, Riak). <hi class="g">State dissemination</hi> — spread config or routing table updates. <hi class="g">Aggregation</hi> — compute network-wide statistics without central coordinator. <hi class="g">Anti-entropy</hi> — sync replicas by gossiping checksums of data.</p>
+        </div>
+        <div class="card">
+          <div class="card-flag black"></div>
+          <h3>Convergence Speed</h3>
+          <p>With N nodes and fanout k, gossip converges in <hi>O(log N / log k)</hi> rounds. With k=2 and N=1000, convergence takes ~10 rounds (~10s at 1s intervals). Scales to millions of nodes with minimal bandwidth per node.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 13: gRPC & RPC PROTOCOLS ══ -->
+<div class="slide cs" data-slide="13">
+  <div class="cs-header">
+    <div class="cs-num">12</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Communication</span>
+      <h2>RPC Protocols: <em>gRPC</em> & Beyond</h2>
+    </div>
+    <div class="cs-slide-num">12 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="g2" style="margin-bottom:14px">
+      <div class="card red">
+        <span class="card-lbl">Google, 2015 — High-Performance RPC</span>
+        <h3>gRPC</h3>
+        <p>Remote Procedure Call framework using <hi>HTTP/2</hi> for transport and <hi>Protocol Buffers</hi> as the IDL and serialization format. Strongly typed contracts via .proto files. Supports unary, server streaming, client streaming, and bidirectional streaming. ~5–10× smaller and faster than JSON REST.</p>
+        <div class="pills"><span class="pill pill-r">HTTP/2</span><span class="pill pill-r">Protobuf</span><span class="pill pill-r">Streaming</span></div>
+      </div>
+      <div class="card blue">
+        <span class="card-lbl">Serialization Format</span>
+        <h3>Protocol Buffers (Protobuf)</h3>
+        <p>Binary serialization format — define message schemas in .proto files. <hi class="b">Generated code</hi> for 10+ languages. Schema evolution with field numbers — adding optional fields is backward compatible. 3–10× smaller than JSON, much faster to encode/decode.</p>
+        <div class="pills"><span class="pill pill-b">Binary</span><span class="pill pill-b">Schema-first</span><span class="pill pill-b">Versioned</span></div>
+      </div>
+    </div>
+    <div class="code" style="margin-bottom:12px">
+<span class="c">// gRPC service definition (.proto)</span>
+<span class="k">service</span> <span class="v">UserService</span> {
+  <span class="k">rpc</span> GetUser   (<span class="p">UserRequest</span>)   <span class="k">returns</span> (<span class="p">UserResponse</span>);    <span class="c">// unary</span>
+  <span class="k">rpc</span> WatchUser  (<span class="p">UserRequest</span>)   <span class="k">returns</span> (<span class="k">stream</span> <span class="p">UserEvent</span>); <span class="c">// server stream</span>
+  <span class="k">rpc</span> BatchUsers (<span class="k">stream</span> <span class="p">UserID</span>) <span class="k">returns</span> (<span class="p">BatchResponse</span>);    <span class="c">// client stream</span>
+}
+<span class="k">message</span> <span class="v">UserRequest</span> { <span class="p">string</span> <span class="s">id</span> = 1; }
+    </div>
+    <div class="g3">
+      <div class="card"><div class="card-flag black"></div><h3>Thrift</h3><p>Apache Thrift (from Facebook). Similar to gRPC — IDL, binary encoding, code generation. Older but battle-tested. Less community momentum than gRPC today.</p></div>
+      <div class="card"><div class="card-flag blue"></div><h3>MessagePack</h3><p>Binary serialization compatible with JSON structure. "Like JSON but fast and small." Drop-in for JSON without schema changes. Used by Redis protocol, Fluentd.</p></div>
+      <div class="card"><div class="card-flag green"></div><h3>Apache Avro</h3><p>Schema-based binary format used in Hadoop ecosystem. Schema stored separately (in Schema Registry). Excellent for Kafka messages — compact, fast, schema evolution built-in.</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 14: MESSAGE QUEUES & STREAMING ══ -->
+<div class="slide cs" data-slide="14">
+  <div class="cs-header">
+    <div class="cs-num">13</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Async Communication</span>
+      <h2>Message Queues & <em>Event Streaming</em></h2>
+    </div>
+    <div class="cs-slide-num">13 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="g2" style="margin-bottom:14px">
+      <div class="card red">
+        <span class="card-lbl">Traditional Message Queues</span>
+        <h3>Point-to-Point / Pub-Sub</h3>
+        <p><hi>Point-to-point</hi>: message consumed once by one consumer (work queues). <hi>Pub-Sub</hi>: one publisher, many subscribers each get a copy. Messages deleted after consumption. <hi>RabbitMQ</hi> uses AMQP, supports routing, priorities, dead-letter queues. <hi>ActiveMQ</hi> implements JMS.</p>
+        <div class="pills"><span class="pill pill-r">RabbitMQ</span><span class="pill pill-r">ActiveMQ</span><span class="pill pill-r">SQS</span></div>
+      </div>
+      <div class="card blue">
+        <span class="card-lbl">Distributed Event Log</span>
+        <h3>Apache Kafka</h3>
+        <p>Log-structured, distributed commit log. Messages retained for configurable duration — consumers track their own offset. Topics are partitioned for parallelism. <hi class="b">Producers</hi> write, <hi class="b">consumers</hi> pull. Handles millions of events/sec. Used for event sourcing, stream processing, change data capture.</p>
+        <div class="pills"><span class="pill pill-b">Kafka</span><span class="pill pill-b">Pulsar</span><span class="pill pill-b">Kinesis</span></div>
+      </div>
+    </div>
+    <div class="srows">
+      <div class="srow">
+        <div class="srow-label red">Kafka Architecture</div>
+        <div class="srow-body">Topics → Partitions → Segments. Each partition is an ordered, immutable sequence of records. Replicated across brokers. Consumer groups: each partition consumed by one consumer per group. ZooKeeper (or KRaft in new versions) manages broker metadata.</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label blue">Delivery Guarantees</div>
+        <div class="srow-body"><hi class="b">At-most-once</hi> — possible message loss, no duplicates. <hi class="b">At-least-once</hi> — no loss, possible duplicates (consumer must be idempotent). <hi class="b">Exactly-once</hi> — no loss, no duplicates (Kafka transactions, Flink checkpointing). Exactly-once is expensive.</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label green">Stream Processing</div>
+        <div class="srow-body"><hi class="g">Kafka Streams</hi> — lightweight library, runs inside your app. <hi class="g">Apache Flink</hi> — stateful stream processing, exactly-once semantics, event-time windowing. <hi class="g">Apache Spark Streaming</hi> — micro-batch processing on the Spark engine.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 15: DISTRIBUTED STORAGE ══ -->
+<div class="slide cs" data-slide="15">
+  <div class="cs-header">
+    <div class="cs-num">14</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Storage Systems</span>
+      <h2>Distributed <em>Storage</em> Systems</h2>
+    </div>
+    <div class="cs-slide-num">14 / 21</div>
+  </div>
+  <div class="cs-body">
+    <table style="margin-bottom:14px">
+      <thead><tr><th>System</th><th>Type</th><th>Consistency</th><th>Architecture</th><th>Use Case</th></tr></thead>
+      <tbody>
+        <tr><td>HDFS</td><td>Distributed File System</td><td>Strong</td><td>NameNode + DataNodes, blocks</td><td>Big data batch processing (MapReduce)</td></tr>
+        <tr><td>Amazon S3</td><td>Object Storage</td><td>Eventual → Strong</td><td>Flat key-value, multi-AZ</td><td>Blob/media storage, data lakes</td></tr>
+        <tr><td>Google Spanner</td><td>Distributed SQL</td><td>Linearizable</td><td>TrueTime, Paxos per shard</td><td>Global relational DB, ACID at scale</td></tr>
+        <tr><td>Amazon DynamoDB</td><td>Key-Value + Document</td><td>Eventual/Strong</td><td>Consistent hashing, leaderless</td><td>High-throughput, low-latency apps</td></tr>
+        <tr><td>Apache Cassandra</td><td>Wide-column</td><td>Tunable (quorum)</td><td>Ring, gossip, leaderless writes</td><td>Time-series, IoT, write-heavy</td></tr>
+        <tr><td>etcd</td><td>Key-Value</td><td>Linearizable</td><td>Raft consensus, watch API</td><td>Distributed config, service discovery</td></tr>
+        <tr><td>Ceph</td><td>Unified (block/obj/fs)</td><td>Strong</td><td>CRUSH algorithm, RADOS</td><td>Private cloud storage (OpenStack)</td></tr>
+      </tbody>
+    </table>
+    <div class="g3">
+      <div class="card red"><h3>LSM-Tree Storage</h3><p><hi>Log-Structured Merge Tree</hi> — writes go to in-memory memtable + WAL, flushed to sorted SSTables. Compaction merges files. Excellent write throughput. Used by Cassandra, RocksDB, LevelDB, HBase.</p></div>
+      <div class="card blue"><h3>B-Tree Storage</h3><p>Traditional storage for SQL databases. Good read performance, in-place updates. Self-balancing tree of fixed-size pages on disk. WAL (Write-Ahead Log) ensures durability. PostgreSQL, MySQL, SQLite use B-Trees.</p></div>
+      <div class="card green"><h3>Write-Ahead Log (WAL)</h3><p>Before modifying data files, append changes to a log. On crash, replay WAL to recover. The foundation of durability in all serious storage systems. Also enables logical replication in PostgreSQL.</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 16: MAPREDUCE & BATCH PROCESSING ══ -->
+<div class="slide cs" data-slide="16">
+  <div class="cs-header">
+    <div class="cs-num">15</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Computation</span>
+      <h2>MapReduce & <em>Batch Processing</em></h2>
+    </div>
+    <div class="cs-slide-num">15 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="g13">
+      <div>
+        <div class="theorem" style="margin-bottom:14px">
+          <span class="th-label">// Dean & Ghemawat, Google 2004</span>
+          <div class="th-text">MapReduce is a programming model for processing large datasets with a parallel, distributed algorithm on a cluster. Write two functions — Map and Reduce — and the framework handles distribution, fault tolerance, and aggregation.</div>
+        </div>
+        <div class="flow" style="flex-direction:column; gap:0">
+          <div class="flow-box" style="width:100%; display:flex; gap:12px; align-items:center; padding:11px 16px">
+            <span class="fi">📂</span><div><span class="fl">Input Split</span><span class="fs">HDFS blocks distributed to workers</span></div>
+          </div>
+          <div class="flow-arr" style="text-align:center">↓</div>
+          <div class="flow-box" style="width:100%; display:flex; gap:12px; align-items:center; padding:11px 16px; border-top:3px solid var(--red)">
+            <span class="fi">🗺️</span><div><span class="fl">Map Phase</span><span class="fs">key→value pairs emitted per worker</span></div>
+          </div>
+          <div class="flow-arr" style="text-align:center">↓</div>
+          <div class="flow-box" style="width:100%; display:flex; gap:12px; align-items:center; padding:11px 16px">
+            <span class="fi">🔀</span><div><span class="fl">Shuffle & Sort</span><span class="fs">Group by key, sort, send to reducers</span></div>
+          </div>
+          <div class="flow-arr" style="text-align:center">↓</div>
+          <div class="flow-box" style="width:100%; display:flex; gap:12px; align-items:center; padding:11px 16px; border-top:3px solid var(--blue)">
+            <span class="fi">📊</span><div><span class="fl">Reduce Phase</span><span class="fs">Aggregate values per key</span></div>
+          </div>
+          <div class="flow-arr" style="text-align:center">↓</div>
+          <div class="flow-box" style="width:100%; display:flex; gap:12px; align-items:center; padding:11px 16px">
+            <span class="fi">💾</span><div><span class="fl">Output</span><span class="fs">Written to HDFS</span></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="code" style="margin-bottom:12px">
+<span class="c">// Word count in MapReduce</span>
+<span class="k">def</span> <span class="v">map</span>(doc_id, text):
+  <span class="k">for</span> word <span class="k">in</span> text.split():
+    emit(word, <span class="s">1</span>)
+
+<span class="k">def</span> <span class="v">reduce</span>(word, counts):
+  emit(word, sum(counts))
+
+<span class="c">// Framework handles:</span>
+<span class="p">→</span> Distributing input across workers
+<span class="p">→</span> Running map tasks in parallel
+<span class="p">→</span> Shuffling data between phases
+<span class="p">→</span> Retrying failed tasks
+        </div>
+        <div class="card red" style="margin-bottom:12px">
+          <h3>Apache Spark</h3>
+          <p>In-memory computation — 100× faster than Hadoop MapReduce for iterative workloads. RDDs (Resilient Distributed Datasets), then DataFrames, now Structured Streaming. Supports SQL, ML (MLlib), and graph processing (GraphX). The dominant batch engine today.</p>
+        </div>
+        <div class="card blue">
+          <h3>Apache Flink</h3>
+          <p>True stream processor (not micro-batch). Event-time processing, stateful computations, exactly-once checkpointing. Unifies batch and stream under one model. Best for real-time analytics requiring low latency and correctness.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 17: SERVICE DISCOVERY & COORDINATION ══ -->
+<div class="slide cs" data-slide="17">
+  <div class="cs-header">
+    <div class="cs-num">16</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Infrastructure</span>
+      <h2>Service Discovery & <em>Coordination</em></h2>
+    </div>
+    <div class="cs-slide-num">16 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="g2" style="margin-bottom:14px">
+      <div class="card red">
+        <span class="card-lbl">The Problem</span>
+        <h3>Dynamic Service Locations</h3>
+        <p>In cloud environments, service instances start/stop constantly with dynamic IPs. Services need to find each other without hardcoded addresses. <hi>Service discovery</hi> is the solution — a registry where services register themselves and discover others.</p>
+      </div>
+      <div class="card blue">
+        <span class="card-lbl">Two Patterns</span>
+        <h3>Client-Side vs Server-Side</h3>
+        <p><hi class="b">Client-side</hi>: client queries registry directly, picks instance (Eureka). <hi class="b">Server-side</hi>: client hits load balancer, which queries registry (AWS ALB + ECS). Server-side is simpler for clients but adds a hop.</p>
+      </div>
+    </div>
+    <div class="srows">
+      <div class="srow">
+        <div class="srow-label red">Apache ZooKeeper</div>
+        <div class="srow-body">Distributed coordination service. Hierarchical namespace of znodes. Ephemeral nodes vanish when client disconnects — natural failure detection. Used for leader election, distributed locks, and config management. Paxos-inspired ZAB protocol. Predecessor to etcd.</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label blue">etcd (Kubernetes)</div>
+        <div class="srow-body">Key-value store using Raft consensus. Linearizable reads and writes. Watch API for real-time change notification. The heart of Kubernetes — stores all cluster state. Used for service discovery via DNS + watch patterns. Strongly consistent.</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label green">Consul (HashiCorp)</div>
+        <div class="srow-body">Service mesh + service discovery + key-value store. DNS and HTTP API for service lookup. Health checks built-in — automatic deregistration of unhealthy services. Multi-datacenter support via WAN gossip. Integrates with Vault and Nomad.</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label" style="background:#444">Leader Election Pattern</div>
+        <div class="srow-body">Use ZooKeeper/etcd to elect a leader among workers. All candidates try to create a ephemeral node (ZK) or win a compare-and-swap (etcd). Only one succeeds — becomes leader. Others watch for node deletion and re-elect on leader failure.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 18: DISTRIBUTED TRACING & OBSERVABILITY ══ -->
+<div class="slide cs" data-slide="18">
+  <div class="cs-header">
+    <div class="cs-num">17</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Observability</span>
+      <h2>Distributed Tracing & <em>Observability</em></h2>
+    </div>
+    <div class="cs-slide-num">17 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="theorem">
+      <span class="th-label">// The Three Pillars of Observability</span>
+      <div class="th-text">Logs tell you what happened. Metrics tell you how much/how fast. Traces tell you where time was spent across services. All three are needed to understand distributed system behavior.</div>
+    </div>
+    <div class="g3">
+      <div class="card red">
+        <h3>📋 Structured Logging</h3>
+        <p>JSON logs with correlation IDs, trace IDs, service name, timestamp. Aggregate with <hi>ELK Stack</hi> (Elasticsearch, Logstash, Kibana) or <hi>Loki + Grafana</hi>. Log levels: ERROR, WARN, INFO, DEBUG. Sample verbose logs in production.</p>
+      </div>
+      <div class="card blue">
+        <h3>📈 Metrics & Alerting</h3>
+        <p><hi class="b">Prometheus</hi> — pull-based metrics with PromQL. <hi class="b">Grafana</hi> — visualization dashboards. <hi class="b">Datadog / New Relic</hi> — SaaS APM. RED method: <hi class="b">R</hi>ate, <hi class="b">E</hi>rrors, <hi class="b">D</hi>uration. USE method: Utilization, Saturation, Errors.</p>
+      </div>
+      <div class="card green">
+        <h3>🔍 Distributed Tracing</h3>
+        <p><hi class="g">OpenTelemetry</hi> — vendor-neutral standard for traces, metrics, logs. <hi class="g">Jaeger</hi> (Uber), <hi class="g">Zipkin</hi>, <hi class="g">Tempo</hi> — trace storage and UI. Each request gets a trace ID; each service adds spans. See end-to-end latency breakdown.</p>
+      </div>
+    </div>
+    <div class="flow" style="margin-top:14px">
+      <div class="flow-box"><span class="fi">🌐</span><span class="fl">Client</span><span class="fs">HTTP request</span></div>
+      <div class="flow-arr">→ <span style="font-size:.55rem">TraceID: abc123</span> →</div>
+      <div class="flow-box" style="border-top:3px solid var(--red)"><span class="fi">🔀</span><span class="fl">API Gateway</span><span class="fs">Span 1: 2ms</span></div>
+      <div class="flow-arr">→</div>
+      <div class="flow-box"><span class="fi">⚙️</span><span class="fl">Auth Service</span><span class="fs">Span 2: 8ms</span></div>
+      <div class="flow-arr">→</div>
+      <div class="flow-box"><span class="fi">💼</span><span class="fl">Order Service</span><span class="fs">Span 3: 45ms</span></div>
+      <div class="flow-arr">→</div>
+      <div class="flow-box"><span class="fi">🗄️</span><span class="fl">Database</span><span class="fs">Span 4: 32ms</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 19: CRDT & EVENTUAL CONSISTENCY ══ -->
+<div class="slide cs" data-slide="19">
+  <div class="cs-header">
+    <div class="cs-num">18</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Advanced Consistency</span>
+      <h2>CRDTs & <em>Conflict-Free</em> Replication</h2>
+    </div>
+    <div class="cs-slide-num">18 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="theorem">
+      <span class="th-label">// Shapiro et al., 2011 — The Mathematics of Eventual Consistency</span>
+      <div class="th-text">Conflict-free Replicated Data Types (CRDTs) are data structures mathematically proven to converge to the same state when replicas merge — regardless of order or number of merges. No coordination needed.</div>
+    </div>
+    <div class="g2" style="margin-bottom:14px">
+      <div class="card red">
+        <span class="card-lbl">State-based CRDTs (CvRDTs)</span>
+        <h3>Merge State Directly</h3>
+        <p>Share entire state with peers. Merge function must be commutative, associative, and idempotent. Example: <hi>G-Counter</hi> (grow-only counter) — each node tracks its own count, sum gives total. No conflicts possible by design.</p>
+      </div>
+      <div class="card blue">
+        <span class="card-lbl">Operation-based CRDTs (CmRDTs)</span>
+        <h3>Broadcast Operations</h3>
+        <p>Broadcast operations (not state) to all replicas. Operations must be commutative. Requires reliable causal broadcast. More bandwidth-efficient than state-based. Both approaches are mathematically equivalent.</p>
+      </div>
+    </div>
+    <div class="g4">
+      <div class="card"><h3>G-Counter</h3><p>Grow-only counter. Each node increments its own slot. Total = sum of all slots. Used in view count, like count.</p></div>
+      <div class="card"><h3>PN-Counter</h3><p>Positive-negative counter. Two G-Counters for increments and decrements. Used in shopping cart item count.</p></div>
+      <div class="card"><h3>OR-Set</h3><p>Observed-Remove Set. Add tags per element. Remove only removes seen tags. Concurrent add/remove resolves to add. Used in collaborative apps.</p></div>
+      <div class="card"><h3>RGA / Logoot</h3><p>Sequence CRDTs for collaborative text editing. Each character has a globally unique ID. Enables real-time collaboration like Google Docs.</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 20: KEY ALGORITHMS REFERENCE ══ -->
+<div class="slide cs" data-slide="20">
+  <div class="cs-header">
+    <div class="cs-num">19</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Reference</span>
+      <h2>Key Algorithms & <em>Protocols</em> — Quick Reference</h2>
+    </div>
+    <div class="cs-slide-num">19 / 21</div>
+  </div>
+  <div class="cs-body">
+    <table>
+      <thead><tr><th>Algorithm / Protocol</th><th>Category</th><th>Key Property</th><th>Used By</th></tr></thead>
+      <tbody>
+        <tr><td>Raft</td><td>Consensus</td><td>Leader-based, understandable, crash fault tolerant</td><td>etcd, CockroachDB, TiKV, Consul</td></tr>
+        <tr><td>Multi-Paxos</td><td>Consensus</td><td>Log replication, two-phase, quorum-based</td><td>Google Chubby, Spanner, Zookeeper (ZAB)</td></tr>
+        <tr><td>PBFT</td><td>BFT Consensus</td><td>Tolerates malicious nodes, needs 3f+1 nodes</td><td>Hyperledger, permissioned blockchains</td></tr>
+        <tr><td>Gossip / SWIM</td><td>Membership</td><td>Decentralized, epidemic spread, O(log N)</td><td>Cassandra, Consul, Serf</td></tr>
+        <tr><td>Two-Phase Commit</td><td>Distributed TX</td><td>Atomic across nodes, blocking, coordinator SPOF</td><td>Traditional distributed databases</td></tr>
+        <tr><td>Saga Pattern</td><td>Distributed TX</td><td>Eventual consistency, compensating transactions</td><td>Microservices (Axon, Temporal, Conductor)</td></tr>
+        <tr><td>Consistent Hashing</td><td>Partitioning</td><td>Minimal key movement on topology change</td><td>Cassandra, DynamoDB, Redis Cluster</td></tr>
+        <tr><td>Lamport Clocks</td><td>Ordering</td><td>Logical time, happens-before partial order</td><td>Distributed databases, event sourcing</td></tr>
+        <tr><td>Vector Clocks</td><td>Ordering</td><td>Detects concurrent events and causality</td><td>Dynamo, Riak, distributed version control</td></tr>
+        <tr><td>CRDTs</td><td>Consistency</td><td>Conflict-free merge, no coordination needed</td><td>Redis, Riak, Figma, collaborative editors</td></tr>
+        <tr><td>MapReduce</td><td>Computation</td><td>Parallel batch processing, fault-tolerant</td><td>Hadoop, Google Search indexing</td></tr>
+        <tr><td>Quorum (W+R&gt;N)</td><td>Replication</td><td>Tunable consistency vs availability</td><td>Cassandra, DynamoDB, Riak</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══ SLIDE 21: SYSTEMS LANDSCAPE ══ -->
+<div class="slide cs" data-slide="21">
+  <div class="cs-header">
+    <div class="cs-num">20</div>
+    <div class="cs-title-wrap">
+      <span class="cs-cat">Ecosystem Map</span>
+      <h2>The Distributed <em>Systems Landscape</em></h2>
+    </div>
+    <div class="cs-slide-num">20 / 21</div>
+  </div>
+  <div class="cs-body">
+    <div class="srows">
+      <div class="srow">
+        <div class="srow-label red">Consensus</div>
+        <div class="srow-body"><hi>etcd</hi> · <hi>Apache ZooKeeper</hi> · <hi>Consul</hi> · Google Chubby · CockroachDB Raft · TiKV · Ratis</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label blue">Message Streaming</div>
+        <div class="srow-body"><hi class="b">Apache Kafka</hi> · Apache Pulsar · AWS Kinesis · RabbitMQ · NATS · Redis Streams · Google Pub/Sub</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label green">Distributed Databases</div>
+        <div class="srow-body"><hi class="g">Google Spanner</hi> · CockroachDB · YugabyteDB · TiDB · Cassandra · ScyllaDB · DynamoDB · MongoDB Atlas</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label" style="background:#444">Batch / Stream Processing</div>
+        <div class="srow-body">Apache Spark · Apache Flink · Apache Beam · Hadoop MapReduce · Google Dataflow · AWS EMR · Trino / Presto</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label" style="background:#555">Object / File Storage</div>
+        <div class="srow-body">HDFS · Amazon S3 · Google GCS · Azure Blob · MinIO · Ceph · GlusterFS · Apache Ozone</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label" style="background:#666">Observability</div>
+        <div class="srow-body">Prometheus · Grafana · Jaeger · Zipkin · OpenTelemetry · Datadog · Splunk · ELK Stack · Honeycomb</div>
+      </div>
+      <div class="srow">
+        <div class="srow-label" style="background:#777">Orchestration</div>
+        <div class="srow-body">Kubernetes · Nomad · Apache Mesos · Docker Swarm · Temporal · Apache Airflow · Cadence</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 22: END ══ -->
+<div class="slide end-slide" data-slide="22">
+  <div class="end-left">
+    <div>
+      <div class="ts-eyebrow" style="color:rgba(255,255,255,.5)">// End of Presentation</div>
+      <div class="end-title">Embrace<br>the<br>Failure.</div>
+      <p class="end-sub">Every distributed system is eventually wrong about something. The systems that endure are those designed to be wrong gracefully — isolating faults, recovering automatically, and converging toward truth over time.</p>
+    </div>
+    <div class="end-pills">
+      <span class="end-pill">CAP Theorem</span>
+      <span class="end-pill">Raft / Paxos</span>
+      <span class="end-pill">Vector Clocks</span>
+      <span class="end-pill">Gossip</span>
+      <span class="end-pill">Sagas</span>
+      <span class="end-pill">CRDTs</span>
+      <span class="end-pill">Kafka</span>
+    </div>
+  </div>
+  <div class="end-right">
+    <div>
+      <div class="end-r-label">// Key Lessons</div>
+      <div class="end-r-row">Network partitions always happen</div>
+      <div class="end-r-row">Clocks lie — use logical time</div>
+      <div class="end-r-row">Design for failure, not against it</div>
+      <div class="end-r-row">Consistency has a cost — pay wisely</div>
+      <div class="end-r-row">Idempotency is your best friend</div>
+      <div class="end-r-row">Measure everything, assume nothing</div>
+    </div>
+    <div style="font-family:'IBM Plex Mono',monospace; font-size:.62rem; color:rgba(255,255,255,.2); letter-spacing:.1em;">
+      DISTRIBUTED SYSTEMS · 21 SLIDES
+    </div>
+  </div>
+</div>
+
+</div><!-- /.deck -->
+
+<nav>
+  <button class="nav-btn" onclick="changeSlide(-1)">&#8592;</button>
+  <span class="slide-ind" id="indicator">01 / 22</span>
+  <button class="nav-btn" onclick="changeSlide(1)">&#8594;</button>
+</nav>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const total  = slides.length;
+  let cur = 0;
+
+  function pad(n){ return String(n).padStart(2,'0'); }
+
+  function updateUI(){
+    document.getElementById('indicator').textContent = pad(cur+1)+' / '+pad(total);
+    document.getElementById('progress').style.width = ((cur+1)/total*100)+'%';
+  }
+
+  function changeSlide(dir){
+    const nxt = cur + dir;
+    if(nxt < 0 || nxt >= total) return;
+    slides[cur].classList.remove('active');
+    slides[cur].classList.add('exit');
+    const prev = cur;
+    setTimeout(()=> slides[prev].classList.remove('exit'), 350);
+    cur = nxt;
+    slides[cur].classList.add('active');
+    updateUI();
+  }
+
+  document.addEventListener('keydown', e => {
+    if(['ArrowRight','ArrowDown',' '].includes(e.key)){ e.preventDefault(); changeSlide(1);  }
+    if(['ArrowLeft','ArrowUp'].includes(e.key))      { e.preventDefault(); changeSlide(-1); }
+  });
+
+  let tx = 0;
+  document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, {passive:true});
+  document.addEventListener('touchend',   e => {
+    const d = tx - e.changedTouches[0].clientX;
+    if(Math.abs(d) > 50) changeSlide(d > 0 ? 1 : -1);
+  });
+
+  updateUI();
+</script>
+</body>
+</html>
